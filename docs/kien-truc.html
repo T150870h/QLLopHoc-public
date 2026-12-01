@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kiến trúc LopHoc</title>
+<style>
+  :root {
+    --bg: #f8fafc; --fg: #0f172a; --muted: #475569; --line: #64748b; --frame: #cbd5e1;
+    --gv-bg: #dbeafe; --gv-bd: #3b82f6; --hs-bg: #dcfce7; --hs-bd: #22c55e;
+    --net-bg: #fef3c7; --net-bd: #f59e0b; --bd-bg: #ede9fe; --bd-bd: #8b5cf6;
+    --ok-bg: #dcfce7; --ok-bd: #16a34a; --bad-bg: #fee2e2; --bad-bd: #dc2626;
+    --label-bg: #f8fafc;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0f172a; --fg: #e2e8f0; --muted: #94a3b8; --line: #94a3b8; --frame: #334155;
+      --gv-bg: #1e3a5f; --gv-bd: #60a5fa; --hs-bg: #14532d; --hs-bd: #4ade80;
+      --net-bg: #5b4310; --net-bd: #fbbf24; --bd-bg: #3b2a6b; --bd-bd: #a78bfa;
+      --ok-bg: #14532d; --ok-bd: #4ade80; --bad-bg: #5f1d1d; --bad-bd: #f87171;
+      --label-bg: #0f172a;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0f172a; --fg: #e2e8f0; --muted: #94a3b8; --line: #94a3b8; --frame: #334155;
+    --gv-bg: #1e3a5f; --gv-bd: #60a5fa; --hs-bg: #14532d; --hs-bd: #4ade80;
+    --net-bg: #5b4310; --net-bd: #fbbf24; --bd-bg: #3b2a6b; --bd-bd: #a78bfa;
+    --ok-bg: #14532d; --ok-bd: #4ade80; --bad-bg: #5f1d1d; --bad-bd: #f87171; --label-bg: #0f172a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  h2 { font-size: 19px; margin: 40px 0 4px; }
+  p.sub { color: var(--muted); margin: 0 0 14px; }
+  svg { width: 100%; height: auto; display: block; background: var(--bg); border: 1px solid var(--frame); border-radius: 10px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 10px 0 0; color: var(--muted); font-size: 13px; }
+  .legend span::before { content: ""; display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; border: 2px solid; }
+  .l-gv::before { background: var(--gv-bg); border-color: var(--gv-bd); } .l-hs::before { background: var(--hs-bg); border-color: var(--hs-bd); }
+  .l-net::before { background: var(--net-bg); border-color: var(--net-bd); } .l-bd::before { background: var(--bd-bg); border-color: var(--bd-bd); }
+  .note { margin-top: 12px; padding: 10px 14px; border-left: 4px solid var(--net-bd); background: var(--net-bg); border-radius: 6px; font-size: 14px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Kiến trúc phần mềm LopHoc</h1>
+  <p class="sub">Quản lý phòng máy: một máy giáo viên điều khiển nhiều máy học sinh, trong LAN hoặc qua internet (Tailscale).</p>
+
+  <h2>1. Tổng quan</h2>
+  <p class="sub">Hai chương trình nói chuyện qua một kênh TCP được xác thực và mã hóa bằng mã lớp. Mỗi phòng máy dùng một mã lớp riêng.</p>
+  <svg id="d1" viewBox="0 0 1040 700" role="img" aria-label="Sơ đồ tổng quan kiến trúc"></svg>
+  <div class="legend"><span class="l-gv">Máy giáo viên</span><span class="l-hs">Máy học sinh</span><span class="l-net">Đường truyền / bảo mật</span><span class="l-bd">Phát hành</span></div>
+
+  <h2>2. Máy học sinh tìm và kết nối máy giáo viên</h2>
+  <p class="sub">Thử theo thứ tự này, lặp lại mỗi 1–1,5 giây cho tới khi vào được. Mọi bước đều ghi vào <b>ProgramData\LopHoc\State\agent.log</b>.</p>
+  <svg id="d2" viewBox="0 0 1040 700" role="img" aria-label="Luồng kết nối của máy học sinh"></svg>
+
+  <h2>3. Cập nhật tự động</h2>
+  <p class="sub">Giáo viên đẩy bản mới có chữ ký xuống máy học sinh. Máy chỉ nhận bản <b>mới hơn</b>, đúng chữ ký, và tự quay về bản cũ nếu bản mới không chạy ổn.</p>
+  <svg id="d3" viewBox="0 0 1040 560" role="img" aria-label="Luồng cập nhật tự động"></svg>
+  <div class="note">Khóa ký riêng (<b>keys\update-private.key</b>) chỉ nằm trên máy build, không có trên máy học sinh nên học sinh không làm giả được bản cập nhật. Hãy sao lưu file này.</div>
+</main>
+
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const cv = document.createElement("canvas").getContext("2d");
+
+function el(svg, name, attrs, text) {
+  const e = document.createElementNS(NS, name);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text !== undefined) e.textContent = text;
+  svg.appendChild(e); return e;
+}
+function wrap(text, maxW, font) {
+  cv.font = font; const words = text.split(" "), lines = []; let cur = "";
+  for (const w of words) { const t = cur ? cur + " " + w : w; if (cv.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t; }
+  if (cur) lines.push(cur); return lines;
+}
+const FILL = { gv: "var(--gv-bg)", hs: "var(--hs-bg)", net: "var(--net-bg)", bd: "var(--bd-bg)", ok: "var(--ok-bg)", bad: "var(--bad-bg)" };
+const STROKE = { gv: "var(--gv-bd)", hs: "var(--hs-bd)", net: "var(--net-bd)", bd: "var(--bd-bd)", ok: "var(--ok-bd)", bad: "var(--bad-bd)" };
+
+function defs(svg) {
+  const d = el(svg, "defs", {});
+  const m = document.createElementNS(NS, "marker");
+  m.setAttribute("id", svg.id + "-arrow"); m.setAttribute("viewBox", "0 0 10 10"); m.setAttribute("refX", "9"); m.setAttribute("refY", "5");
+  m.setAttribute("markerWidth", "8"); m.setAttribute("markerHeight", "8"); m.setAttribute("orient", "auto-start-reverse");
+  const p = document.createElementNS(NS, "path"); p.setAttribute("d", "M0,0 L10,5 L0,10 z"); p.setAttribute("fill", "var(--line)");
+  m.appendChild(p); d.appendChild(m);
+}
+function frame(svg, x, y, w, h, title, cls) {
+  el(svg, "rect", { x, y, width: w, height: h, rx: 14, fill: "none", stroke: STROKE[cls], "stroke-width": 2, "stroke-dasharray": "6 5" });
+  el(svg, "text", { x: x + 14, y: y + 24, fill: STROKE[cls], "font-size": 14, "font-weight": 700 }, title);
+}
+function box(svg, x, y, w, h, title, sub, cls) {
+  el(svg, "rect", { x, y, width: w, height: h, rx: 9, fill: FILL[cls], stroke: STROKE[cls], "stroke-width": 1.6 });
+  el(svg, "text", { x: x + 12, y: y + 22, fill: "var(--fg)", "font-size": 13.5, "font-weight": 700 }, title);
+  const lines = sub ? wrap(sub, w - 24, "12px system-ui, sans-serif") : [];
+  lines.forEach((l, i) => el(svg, "text", { x: x + 12, y: y + 41 + i * 15, fill: "var(--muted)", "font-size": 12 }, l));
+}
+function arrow(svg, x1, y1, x2, y2, label, opts = {}) {
+  el(svg, "line", { x1, y1, x2, y2, stroke: "var(--line)", "stroke-width": 1.8, "marker-end": `url(#${svg.id}-arrow)`,
+    ...(opts.dash ? { "stroke-dasharray": "5 4" } : {}), ...(opts.both ? { "marker-start": `url(#${svg.id}-arrow)` } : {}) });
+  if (label) {
+    const lines = wrap(label, opts.labelW || 150, "12px system-ui, sans-serif");
+    const mx = (x1 + x2) / 2, my = (y1 + y2) / 2, h = lines.length * 15 + 6;
+    const w = Math.max(...lines.map(l => cv.measureText(l).width)) + 12;
+    el(svg, "rect", { x: mx - w / 2, y: my - h / 2, width: w, height: h, rx: 4, fill: "var(--label-bg)" });
+    lines.forEach((l, i) => el(svg, "text", { x: mx, y: my - h / 2 + 15 + i * 15 - 2, "text-anchor": "middle", fill: "var(--fg)", "font-size": 12 }, l));
+  }
+}
+
+/* ------------------------- 1. Tổng quan ------------------------- */
+(function () {
+  const s = document.getElementById("d1"); defs(s);
+  frame(s, 20, 20, 360, 470, "MÁY GIÁO VIÊN  ·  LopHoc.Teacher.exe", "gv");
+  frame(s, 660, 20, 360, 470, "MÁY HỌC SINH  ·  LopHoc.Agent.exe", "hs");
+  const gx = 40, gw = 320, sx = 680, sw = 320, h = 76, ys = [50, 138, 226, 314, 402];
+  box(s, gx, ys[0], gw, h, "Giao diện (MainForm)", "Lưới ô máy với nhãn phòng · phiên bản. Khóa, trình chiếu, gửi file, chụp ảnh lớp, cập nhật.", "gv");
+  box(s, gx, ys[1], gw, h, "TeacherServer", "Nghe TCP 47800. Phát tín hiệu UDP 47801 mỗi giây. Ping mỗi 5 giây.", "gv");
+  box(s, gx, ys[2], gw, h, "StudentSession (mỗi máy một phiên)", "Hàng đợi lệnh. Chỉ giữ khung hình và con trỏ mới nhất cho máy chậm.", "gv");
+  box(s, gx, ys[3], gw, h, "BroadcastSource", "Chụp màn hình giáo viên (không kèm con trỏ), bỏ khung trùng. Con trỏ gửi riêng 9 byte.", "gv");
+  box(s, gx, ys[4], gw, h, "UpdateHub và tự cập nhật", "Thư mục update\\ : đẩy bản mới cho máy học sinh, tự thay chính mình.", "gv");
+
+  box(s, sx, ys[0], sw, h, "AgentConnection", "Tìm giáo viên: tín hiệu LAN, rồi địa chỉ / tên máy Tailscale. Tự nối lại. Ghi agent.log.", "hs");
+  box(s, sx, ys[1], sw, h, "AgentContext", "Nhận lệnh: khóa, trình chiếu toàn màn hình, tin nhắn, file, cập nhật. Nút giơ tay ở khay.", "hs");
+  box(s, sx, ys[2], sw, h, "Watchdog và KeyboardBlocker", "Chế độ tập trung, chặn ứng dụng, báo thao tác bất thường, chặn phím khi trình chiếu.", "hs");
+  box(s, sx, ys[3], sw, h, "Chụp màn hình và FileReceiver", "Ảnh thu nhỏ 1–2 giây (bỏ ảnh trùng). File kiểm SHA-256 rồi lưu vào Desktop.", "hs");
+  box(s, sx, ys[4], sw, h, "Tác vụ LopHoc Updater (hệ thống)", "Mỗi phút: kiểm tra chữ ký, thay file, khởi động lại, quay về bản cũ nếu lỗi.", "hs");
+
+  arrow(s, 380, 120, 660, 120, "Lệnh: khóa, tin nhắn, trình chiếu, file, cập nhật", { labelW: 210 });
+  arrow(s, 660, 205, 380, 205, "Ảnh thu nhỏ, trạng thái, cảnh báo, giơ tay", { labelW: 210 });
+  arrow(s, 380, 292, 660, 292, "Khung trình chiếu và con trỏ", { labelW: 210 });
+  arrow(s, 660, 380, 380, 380, "Ảnh chụp lớp, kết quả nhận file", { labelW: 210 });
+
+  frame(s, 20, 510, 1000, 170, "ĐƯỜNG TRUYỀN VÀ PHÁT HÀNH", "net");
+  box(s, 40, 540, 300, 126, "SecureChannel", "Mã lớp (PBKDF2) → bắt tay HMAC hai chiều → mỗi chiều một khóa AES-256-GCM. Sai mã lớp thì bị từ chối.", "net");
+  box(s, 360, 540, 300, 58, "Cùng mạng LAN", "Tín hiệu UDP 47801 mang tên phòng.", "net");
+  box(s, 360, 608, 300, 58, "Qua internet (Tailscale)", "Tìm theo tên máy lophoc-gv-p1 / p2.", "net");
+  box(s, 680, 540, 320, 126, "Build và phát hành", "build.ps1 → xuất file một khối cho từng phòng → ký ECDSA bằng UpdateTool → các gói GiaoVien, HocSinh, CapNhat (.zip).", "bd");
+})();
+
+/* ------------------------- 2. Luồng kết nối ------------------------- */
+(function () {
+  const s = document.getElementById("d2"); defs(s);
+  const ax = 40, aw = 330, h = 62;
+  box(s, ax, 20, aw, h, "Agent khởi động hoặc mất kết nối", "Đọc lophoc-agent.json: tên phòng, TeacherHost, cổng.", "hs");
+  box(s, ax, 124, aw, h, "Nghe tín hiệu UDP của phòng mình", "Khoảng 1,3 giây trên cổng 47801. Chỉ nhận đúng tên phòng.", "net");
+  box(s, ax, 242, aw, h, "Không nghe thấy: lấy địa chỉ trong TeacherHost", "Thử lần lượt từng địa chỉ (IP hoặc tên máy).", "hs");
+  box(s, ax, 358, aw, h, "Là tên máy: hỏi Tailscale", "tailscale status --json. Không ra thì dùng DNS thường.", "net");
+  box(s, ax, 474, aw, h, "Kết nối TCP 47800", "Tối đa 5 giây cho mỗi địa chỉ.", "hs");
+  box(s, ax, 590, aw, h, "Bắt tay bằng mã lớp (HMAC)", "Hai bên cùng chứng minh biết mã lớp.", "net");
+
+  box(s, 470, 124, 300, h, "Nghe thấy: nối thẳng qua LAN", "Ưu tiên cho máy cùng mạng (trễ vài ms).", "ok");
+  box(s, 700, 474, 320, 62, "ĐÃ KẾT NỐI", "Gửi ảnh, trạng thái. Ghi nhật ký DA KET NOI.", "ok");
+  box(s, 700, 560, 320, 62, "SAI MÃ LỚP", "Ghi SAI MA LOP, bỏ địa chỉ này 5 phút, chờ 5 giây.", "bad");
+  box(s, 700, 646, 320, 46, "Lỗi mạng hoặc không với tới", "Thử địa chỉ kế tiếp sau 1–1,5 giây.", "bad");
+
+  arrow(s, 205, 82, 205, 124);
+  arrow(s, 205, 186, 205, 242, "không");
+  arrow(s, 370, 155, 470, 155, "có", { labelW: 40 });
+  arrow(s, 205, 304, 205, 358);
+  arrow(s, 205, 420, 205, 474);
+  arrow(s, 205, 536, 205, 590);
+  arrow(s, 620, 186, 370, 505, "vào thẳng, bỏ qua các bước giữa", { labelW: 150, dash: true });
+  arrow(s, 370, 621, 700, 505, "đúng mã lớp", { labelW: 110 });
+  arrow(s, 370, 621, 700, 591, "khác mã lớp", { labelW: 110 });
+  arrow(s, 370, 621, 700, 669, "lỗi / hết giờ", { labelW: 110 });
+})();
+
+/* ------------------------- 3. Cập nhật tự động ------------------------- */
+(function () {
+  const s = document.getElementById("d3"); defs(s);
+  frame(s, 20, 20, 1000, 120, "MÁY BUILD", "bd");
+  box(s, 40, 52, 290, 74, "build.ps1", "Đóng dấu số build, ký agent và giáo viên bằng khóa ECDSA riêng.", "bd");
+  box(s, 375, 52, 290, 74, "Gói …-CapNhat.zip", "agent.exe, teacher.exe và hai file manifest có chữ ký.", "bd");
+  box(s, 710, 52, 290, 74, "Chép vào máy giáo viên", "Giải nén cạnh LopHoc.Teacher.exe để có thư mục update\\.", "bd");
+  arrow(s, 330, 89, 375, 89); arrow(s, 665, 89, 710, 89);
+
+  frame(s, 20, 165, 1000, 120, "MÁY GIÁO VIÊN", "gv");
+  box(s, 40, 197, 460, 74, "Nút “Cập nhật N máy học sinh”", "Hiện khi có máy cũ hơn. Giáo viên bấm xác nhận lúc rảnh.", "gv");
+  box(s, 540, 197, 460, 74, "Đẩy bản mới", "Tối đa 6 máy cùng lúc. Bỏ qua máy đang khóa, trình chiếu hay tập trung.", "gv");
+  arrow(s, 500, 234, 540, 234);
+  arrow(s, 855, 126, 270, 197, "bản update\\", { labelW: 90, dash: true });
+
+  frame(s, 20, 310, 1000, 230, "MÁY HỌC SINH", "hs");
+  box(s, 40, 342, 300, 84, "Agent kiểm tra", "Đúng chữ ký, SHA-256, số build mới hơn. Đặt vào ProgramData\\LopHoc\\Update.", "hs");
+  box(s, 370, 342, 300, 84, "LopHoc Updater (hệ thống)", "Mỗi phút kiểm tra lại, đổi tên exe cũ, chép bản mới, khởi động lại agent.", "hs");
+  box(s, 700, 342, 300, 84, "Báo “chạy ổn” trong 4 phút?", "Agent ghi healthy.json sau 60 giây chạy ổn định.", "net");
+  box(s, 540, 450, 220, 70, "Có: giữ bản mới", "Xóa dấu theo dõi.", "ok");
+  box(s, 790, 450, 210, 70, "Không: quay về bản cũ", "Chặn bản đó 24 giờ.", "bad");
+  arrow(s, 340, 384, 370, 384); arrow(s, 670, 384, 700, 384);
+  arrow(s, 790, 426, 650, 450, "có", { labelW: 30 });
+  arrow(s, 880, 426, 895, 450, "không", { labelW: 40 });
+  arrow(s, 770, 271, 190, 342, "gửi qua kênh mã hóa", { labelW: 130, dash: true });
+})();
+</script>
+</body>
+</html>
