@@ -289,6 +289,8 @@ sealed class MainForm : Form
             case MsgType.Alert:
             {
                 var a = Json.Parse<AlertDto>(payload);
+                // Máy học sinh bản cũ vẫn báo khi mở cmd / PowerShell; giáo viên bỏ qua cho nhẹ.
+                if (a.Kind == "suspicious-app" && System.Text.RegularExpressions.Regex.IsMatch(a.Text, @"\b(cmd|powershell|pwsh)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase)) break;
                 Ui(() => AddAlert(s.Info.Machine, a, s.Key));
                 break;
             }

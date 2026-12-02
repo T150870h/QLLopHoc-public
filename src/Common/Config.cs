@@ -48,7 +48,7 @@ public sealed class AgentConfig
     /// <summary>Ứng dụng "nhạy cảm": mở lên sẽ báo cho giáo viên (và bị đóng khi đang khóa / tập trung).</summary>
     public List<string> SuspiciousApps { get; set; } = new()
     {
-        "taskmgr", "powershell", "pwsh", "regedit", "mmc", "procexp", "procexp64", "processhacker", "systeminformer",
+        "taskmgr", "regedit", "mmc", "procexp", "procexp64", "processhacker", "systeminformer",
     };
     /// <summary>Báo khi học sinh không thao tác quá số giây này (0 = tắt).</summary>
     public int IdleAlertSeconds { get; set; } = 300;
