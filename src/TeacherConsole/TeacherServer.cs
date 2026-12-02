@@ -44,6 +44,9 @@ sealed class StudentSession
         _signal.Release();
     }
 
+    /// <summary>Có khung trình chiếu chưa gửi đi (máy này chưa theo kịp khung trước).</summary>
+    public bool HasPendingFrame => Volatile.Read(ref _latestFrame) != null;
+
     /// <summary>
     /// Gửi một file cho máy này theo từng đoạn 128 KB. Mỗi đoạn là một khung riêng chen với lệnh khác trên cùng kênh,
     /// nên lệnh Khóa / Mở khóa không phải chờ cả file gửi xong. Ném lỗi nếu mất kết nối giữa chừng.

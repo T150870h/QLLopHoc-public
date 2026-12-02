@@ -8,14 +8,22 @@ sealed class BroadcastSource
     readonly TeacherConfig _cfg;
     readonly Action<byte[]> _push;
     readonly Action<byte[]> _pushCursor;
+    readonly Func<(int Backlogged, int Total)>? _backlog;
+    readonly BroadcastGovernor _governor = new();
     CancellationTokenSource? _cts;
 
     public bool Running => _cts != null;
+    /// <summary>Bậc hạ chất lượng hiện tại (0 = đúng cấu hình, tối đa 3).</summary>
+    public int QualityLevel => _governor.Level;
+    /// <summary>Chiều rộng và chất lượng JPEG của khung đang gửi (sau khi hạ bậc), 0 nếu chưa chụp khung nào.</summary>
+    public (int Width, int Quality) CurrentEncoding => (_curWidth, _curQuality);
+    volatile int _curWidth, _curQuality;
     /// <summary>Màn hình đang chiếu (mặc định màn hình chính).</summary>
     public Screen Screen { get; set; } = Screen.PrimaryScreen!;
 
-    public BroadcastSource(TeacherConfig cfg, Action<byte[]> push, Action<byte[]> pushCursor)
+    public BroadcastSource(TeacherConfig cfg, Action<byte[]> push, Action<byte[]> pushCursor, Func<(int Backlogged, int Total)>? backlog = null)
     {
+        _backlog = backlog;
         _cfg = cfg;
         _push = push;
         _pushCursor = pushCursor;
@@ -40,13 +48,24 @@ sealed class BroadcastSource
         var interval = TimeSpan.FromMilliseconds(1000.0 / Math.Clamp(_cfg.BroadcastFps, 1, 15));
         // Máy mới vào giữa chừng được MainForm gửi khung gần nhất ngay khi kết nối (xem OnConnected),
         // nên không cần gửi lại cho cả lớp mỗi 2 giây; chỉ làm mới thưa (10 giây) như lưới an toàn.
-        var gate = new FrameGate(TimeSpan.FromSeconds(10));
+        var gate = new FrameGate(TimeSpan.FromSeconds(Math.Clamp(_cfg.BroadcastRefreshSeconds, 5, 120)));
+        _governor.Reset();
         while (!ct.IsCancellationRequested)
         {
             var started = DateTime.UtcNow;
             // Không vẽ con trỏ vào ảnh: con trỏ gửi riêng (CursorLoopAsync). Nếu vẽ vào ảnh thì mỗi lần giáo viên
             // rê chuột, khung hình đổi và cả khung ~100 KB bị gửi lại tới từng máy học sinh.
-            var jpg = ScreenCapture.CaptureJpeg(Screen.Bounds, _cfg.BroadcastWidth, _cfg.BroadcastJpegQuality, drawCursor: false);
+            // Thích ứng băng thông: nếu phần lớn máy chưa gửi xong khung trước thì khung sau nhỏ hơn, để cả lớp theo kịp.
+            var width = _cfg.BroadcastWidth;
+            var quality = _cfg.BroadcastJpegQuality;
+            if (_cfg.BroadcastAdaptive && _backlog != null)
+            {
+                var (backlogged, total) = _backlog();
+                _governor.Update(backlogged, total, started);
+                (width, quality) = _governor.Apply(width, quality);
+            }
+            _curWidth = width; _curQuality = quality;
+            var jpg = ScreenCapture.CaptureJpeg(Screen.Bounds, width, quality, drawCursor: false);
             if (jpg != null && gate.ShouldSend(jpg, started))
                 _push(jpg);
             var wait = interval - (DateTime.UtcNow - started);

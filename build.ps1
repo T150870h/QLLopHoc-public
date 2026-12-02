@@ -12,6 +12,8 @@
 #                      dist\LopHoc-<ver>-<Label> và hai file nén dist\<Label>-GiaoVien.zip, dist\<Label>-HocSinh.zip,
 #                      không xóa bộ cài của phòng khác. Mỗi phòng nên dùng MÃ LỚP RIÊNG (và máy giáo viên riêng).
 #
+#   -InternetProfile   Lớp điều khiển hoàn toàn qua internet (băng thông gửi của máy giáo viên là giới hạn): trình chiếu 2 khung/giây,
+#                      rộng 1024 px, chất lượng 45; ảnh thu nhỏ 2 giây/lần.
 #   -LowSpecTeacher    Máy giáo viên yếu (ví dụ 4 GB RAM, CPU cũ): trình chiếu 3 khung/giây, rộng 1280 px, chất lượng 55;
 #                      máy học sinh gửi ảnh thu nhỏ 2 giây/lần để máy giáo viên đỡ giải mã / vẽ lại. Chỉnh được sau trong Cài đặt.
 #
@@ -32,6 +34,7 @@ param(
     [string]$Room = "",
     [string]$Label = "",
     [switch]$LowSpecTeacher,
+    [switch]$InternetProfile,
     [string]$BuildNumber = ""
     ,[string]$TailnetName = ""
 )
@@ -111,6 +114,16 @@ if ($LowSpecTeacher) {
     $teacherCfg.BroadcastFps = 3
     $teacherCfg.BroadcastWidth = 1280
     $teacherCfg.BroadcastJpegQuality = 55
+    $agentCfg.ThumbnailIntervalMs = 2000
+}
+if ($InternetProfile) {
+    # Lop dieu khien HOAN TOAN qua internet: gioi han la BANG THONG GUI cua may giao vien (vi du ~14 Mbps = ~1,7 MB/s cho 32 may).
+    # Trinh chieu: 2 khung/giay, rong 1024, chat luong 45 (~30 KB/khung). Anh thu nho 2 giay/lan. May cham tu bo khung cu nen khong don hang.
+    $teacherCfg.BroadcastFps = 2
+    $teacherCfg.BroadcastWidth = 1024
+    $teacherCfg.BroadcastJpegQuality = 45
+    # Man hinh dung yen: gui lai khung sau 30 giay (mac dinh 10) - may vao lop sau da duoc gui khung gan nhat nen chi la luoi an toan.
+    $teacherCfg.BroadcastRefreshSeconds = 30
     $agentCfg.ThumbnailIntervalMs = 2000
 }
 # Mang Tailscale cua lop (ten tai khoan / tailnet, vi du t150870h.github): ghi vao tailnet.txt de bo cai phat hien may DANG NHAP NHAM TAI KHOAN

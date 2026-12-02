@@ -8,7 +8,7 @@ namespace LopHoc.Agent;
 /// Theo dõi máy học sinh (chạy trên luồng giao diện, mỗi 500 ms):
 ///  - Chế độ tập trung: chỉ cho dùng ứng dụng giáo viên cho phép; ứng dụng khác bị thu nhỏ hoặc đóng.
 ///  - Chặn ứng dụng theo danh sách.
-///  - Phát hiện thao tác bất thường và báo giáo viên: mở Task Manager/CMD, đóng ứng dụng bài học,
+///  - Phát hiện thao tác bất thường và báo giáo viên: mở Task Manager/PowerShell, đóng ứng dụng bài học,
 ///    chuyển sang ứng dụng khác khi đang tập trung, cắm USB, không thao tác quá lâu.
 /// </summary>
 sealed class Watchdog : IDisposable

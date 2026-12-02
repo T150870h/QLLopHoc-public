@@ -19,6 +19,7 @@ sealed class MainForm : Form
     readonly ListView _alerts = new() { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, HideSelection = false };
     readonly ToolStripStatusLabel _statusLabel = new() { Spring = true, TextAlign = ContentAlignment.MiddleLeft };
     readonly ToolStripStatusLabel _selectionLabel = new();
+    readonly ToolStripStatusLabel _qualityLabel = new() { Visible = false };
     readonly ToolStripDropDownButton _broadcastButton = new("Trình chiếu");
     readonly System.Windows.Forms.Timer _uiTimer = new() { Interval = 300 };
     readonly string _logDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LopHoc", "logs");
@@ -44,7 +45,7 @@ sealed class MainForm : Form
         Icon = SystemIcons.Application;
 
         _server = new TeacherServer(cfg);
-        _broadcast = new BroadcastSource(cfg, PushFrame, PushCursor);
+        _broadcast = new BroadcastSource(cfg, PushFrame, PushCursor, CountBacklog);
         _classBlocked = new BlockAppsDto { Apps = Json.ParseAppList(cfg.LastBlockedApps) };
 
         BuildUi();
@@ -148,6 +149,7 @@ sealed class MainForm : Form
 
         var status = new StatusStrip();
         status.Items.Add(_statusLabel);
+        status.Items.Add(_qualityLabel);
         status.Items.Add(_selectionLabel);
 
         Controls.Add(split);
@@ -682,6 +684,13 @@ sealed class MainForm : Form
     // Luồng nền: đẩy khung hình tới mọi máy (trừ máy nguồn khi chiếu màn hình học sinh)
     void PushFrame(byte[] jpeg) => PushFrame(jpeg, null);
 
+    // Luồng nền: số máy chưa gửi xong khung trình chiếu trước / tổng số máy (để tự hạ chất lượng khi nghẽn).
+    (int Backlogged, int Total) CountBacklog()
+    {
+        var sessions = _server.Sessions;
+        return (sessions.Count(s => s.HasPendingFrame), sessions.Count);
+    }
+
     // Luồng nền: vị trí con trỏ giáo viên (gói 9 byte) tới mọi máy.
     void PushCursor(byte[] packet)
     {
@@ -854,11 +863,27 @@ sealed class MainForm : Form
                             (_cfg.Room.Length > 0 ? $" · Phòng {_cfg.Room}" : "") +
                             (_classFocus != null ? " · Đang bật chế độ tập trung" : "") +
                             (_classLock != null ? " · Đang khóa cả lớp" : "");
+        UpdateQualityLabel();
         var sel = _tiles.Values.Count(t => t.Selected);
         _selectionLabel.Text = sel == 0 ? "Không chọn máy nào → lệnh áp dụng cho cả lớp" : $"Đang chọn {sel} máy";
     }
 
+    /// <summary>Hiện bậc chất lượng trình chiếu trên thanh trạng thái (chỉ khi đang chiếu từ màn hình giáo viên).</summary>
+    void UpdateQualityLabel()
+    {
+        if (!_broadcast.Running) { _qualityLabel.Visible = false; return; }
+        var level = _broadcast.QualityLevel;
+        var (w, q) = _broadcast.CurrentEncoding;
+        var detail = w > 0 ? $" ({w} px, q{q})" : "";
+        if (!_cfg.BroadcastAdaptive) _qualityLabel.Text = $"Chiếu: cố định{detail}";
+        else if (level == 0) _qualityLabel.Text = $"Chiếu: chất lượng đầy đủ{detail}";
+        else _qualityLabel.Text = $"Chiếu: đã hạ bậc {level}/{BroadcastGovernor.MaxLevel} do đường truyền nghẽn{detail}";
+        _qualityLabel.ForeColor = level == 0 ? SystemColors.ControlText : Color.FromArgb(180, 83, 9);
+        _qualityLabel.Visible = true;
+    }
+
     void OnClosingMain(object? sender, FormClosingEventArgs e)
+
     {
         var anyActive = _classLock != null || _classFocus != null || _classBroadcast != null;
         if (anyActive)

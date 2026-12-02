@@ -48,7 +48,7 @@ public sealed class AgentConfig
     /// <summary>Ứng dụng "nhạy cảm": mở lên sẽ báo cho giáo viên (và bị đóng khi đang khóa / tập trung).</summary>
     public List<string> SuspiciousApps { get; set; } = new()
     {
-        "taskmgr", "cmd", "powershell", "pwsh", "regedit", "mmc", "procexp", "procexp64", "processhacker", "systeminformer",
+        "taskmgr", "powershell", "pwsh", "regedit", "mmc", "procexp", "procexp64", "processhacker", "systeminformer",
     };
     /// <summary>Báo khi học sinh không thao tác quá số giây này (0 = tắt).</summary>
     public int IdleAlertSeconds { get; set; } = 300;
@@ -65,6 +65,10 @@ public sealed class TeacherConfig
     public int BroadcastFps { get; set; } = 4;
     public int BroadcastWidth { get; set; } = 1600;
     public int BroadcastJpegQuality { get; set; } = 60;
+    /// <summary>Tự hạ chất lượng trình chiếu khi băng thông gửi không đủ cho cả lớp (nâng lại khi rảnh).</summary>
+    public bool BroadcastAdaptive { get; set; } = true;
+    /// <summary>Màn hình đứng yên vẫn gửi lại khung sau chừng này giây (lưới an toàn; máy vào lớp sau đã được gửi khung gần nhất).</summary>
+    public int BroadcastRefreshSeconds { get; set; } = 10;
     public string LastFocusApps { get; set; } = "WINWORD, POWERPNT, EXCEL";
     public bool LastFocusCloseViolators { get; set; }
     public string LastBlockedApps { get; set; } = "";
